@@ -160,7 +160,7 @@ export function historyOperations(db: PrismaClient) {
     const scope = actor.role === "ADMIN" ? {} : await bookingScope(db, actor);
     const { page, limit, skip } = pageOptions(query);
     const where = { AND: [scope, payoutFilters(query)] };
-    const [data, total] = await Promise.all([
+    const [data, total, counts] = await Promise.all([
       db.settlement.findMany({
         where,
         take: limit,
@@ -200,6 +200,13 @@ export function historyOperations(db: PrismaClient) {
         },
       }),
       db.settlement.count({ where }),
+      actor.role === "ADMIN"
+        ? db.settlement.groupBy({
+            by: ["status"],
+            where: payoutFilters({ ...query, status: "ALL" }),
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
     ]);
     return {
       data: await Promise.all(data.map(async (row) => ({
@@ -214,7 +221,12 @@ export function historyOperations(db: PrismaClient) {
           status: row.status,
         },
       }))),
-      meta: { page, limit, total },
+      meta: {
+        page, limit, total,
+        ...(actor.role === "ADMIN" && {
+          statusCounts: Object.fromEntries(counts.map((row) => [row.status, row._count._all])),
+        }),
+      },
     };
   };
   const monitoring = async (actor: any, query: any) => {

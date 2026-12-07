@@ -98,8 +98,8 @@ export function settlementOperations(db: PrismaClient) {
       if ((receiptUrl != null && typeof receiptUrl !== "string") || (reference != null && typeof reference !== "string")) {
         throw new ApiError(400, "Receipt and reference must be text");
       }
-      if (status === "COMPLETED" && (!receiptUrl?.trim() || !reference?.trim())) {
-        throw new ApiError(400, "Payment reference and receipt are required before marking a settlement paid");
+      if (status === "COMPLETED" && (!receiptUrl?.trim() && !reference?.trim())) {
+        throw new ApiError(400, "A payment reference or receipt is required before marking a settlement paid");
       }
       if (receiptUrl && !receiptUrl.startsWith(`settlement-receipts/${id}/`)) {
         try {

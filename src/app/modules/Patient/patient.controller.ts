@@ -162,6 +162,7 @@ const bookingAppointment = catchAsync(async (req: Request, res: Response) => {
     doctorId,
     workingSlotId,
     consultDate: consultDate || req.body.date,
+    quote: req.body.quote,
     bookedFor,
     familyMemberName,
     familyMemberRelation,
