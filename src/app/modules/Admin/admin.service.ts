@@ -415,6 +415,7 @@ const getClinics = async (filters: any, options: IPaginationOptions) => {
     trial: clinic.trial,
     collectionMode: clinic.collectionMode,
     serviceFeePercentage: clinic.serviceFeePercentage,
+    patientFeePercentageOverride: clinic.patientFeePercentageOverride,
     wallet: clinic.user?.wallet ?? 0,
     status: clinic.user?.status,
     banned: clinic.user?.banned,
@@ -933,23 +934,10 @@ const SetServiceFree = async (userId: string, serviceFree: number, currentAdmin?
   if (feeValue > 100) throw new ApiError(400, "Clinic fee percentage must not exceed 100");
 
   const clinic = await prisma.$transaction(async (tx) => {
-    if (feeValue > 0) {
-      await tx.clinic.update({
-        where: { userId: clinicUserId },
-        data: {
-          trial: false,
-
-        },
-      });
-    } else {
-      await tx.clinic.update({
-        where: { userId: clinicUserId },
-        data: {
-          trial: true,
-
-        },
-      });
-    }
+    await tx.clinic.update({
+      where: { userId: clinicUserId },
+      data: { trial: feeValue === 0, clinicFeePercentageOverride: feeValue },
+    });
 
     const result = await tx.user.update({
       where: { id: clinicUserId },

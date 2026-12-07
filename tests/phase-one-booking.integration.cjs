@@ -169,6 +169,54 @@ test('actual booking creation snapshots clinic-country rules for both models in 
   }
 });
 
+test('clinic overrides reject an old quote and apply to the next booking', async () => {
+  const working = await db.workingDay.findFirstOrThrow({
+    where: { clinicId: clinic.id, doctorId: doctor.id },
+    include: { slots: true },
+  });
+  const date = new Date(Date.now() + 86400000);
+  date.setUTCHours(0, 0, 0, 0);
+  const payload = {
+    clinicId: clinic.id, doctorId: doctor.id, workingSlotId: working.slots[0].id,
+    consultDate: date,
+  };
+  await db.clinic.update({
+    where: { id: clinic.id },
+    data: { collectionMode: 'MODE_B', trial: false, patientFeePercentageOverride: 20, clinicFeePercentageOverride: 8 },
+  });
+  try {
+    await assert.rejects(BookingService.createBooking(patient.id, {
+      ...payload, quote: { collectionMode: 'MODE_B', consultFee: 75.5, patientFee: 7.55 },
+    }), /Booking price changed/);
+    const booking = await BookingService.createBooking(patient.id, {
+      ...payload, quote: { collectionMode: 'MODE_B', consultFee: 75.5, patientFee: 15.1 },
+    });
+    assert.equal(booking.serviceFeeAmount, 15.1);
+    assert.equal(booking.clinicServiceFee, 6.04);
+    await BookingService.cancelBooking(booking.id, owner.id, 'CLINIC', 'Synthetic quote cleanup', 'DOCTOR_ABSENT');
+  } finally {
+    await db.clinic.update({
+      where: { id: clinic.id },
+      data: { patientFeePercentageOverride: null, clinicFeePercentageOverride: null },
+    });
+  }
+});
+
+test('doctor cancellation only changes pending join requests', async () => {
+  const request = await db.doctorClinicRequest.create({
+    data: { doctorId: doctor.id, clinicId: clinic.id, status: 'ACCEPTED' },
+  });
+  try {
+    await assert.rejects(DoctorService.cancelJoinRequest(doctor.userId, request.id), /Only pending/);
+    const saved = await db.doctorClinicRequest.findUniqueOrThrow({ where: { id: request.id } });
+    assert.equal(saved.status, 'ACCEPTED');
+    await db.doctorClinicRequest.update({ where: { id: request.id }, data: { status: 'PENDING' } });
+    const cancelled = await DoctorService.cancelJoinRequest(doctor.userId, request.id);
+    assert.equal(cancelled.status, 'CANCELLED');
+  } finally {
+    await db.doctorClinicRequest.delete({ where: { id: request.id } });
+  }
+});
 
 test('doctor can leave a clinic repeatedly while retaining history and disabling new booking slots', async () => {
   const stamp = Date.now();

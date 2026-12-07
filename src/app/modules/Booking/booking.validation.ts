@@ -8,6 +8,11 @@ const createBookingValidationSchema = z.object({
       workingSlotId: z.string({ required_error: "workingSlotId is required" }),
       consultDate: z.string().optional(),
       date: z.string().optional(),
+      quote: z.object({
+        consultFee: z.number().finite().nonnegative(),
+        patientFee: z.number().finite().nonnegative(),
+        collectionMode: z.enum(["MODE_A", "MODE_B"]),
+      }).optional(),
       bookedFor: z.enum(["SELF", "FAMILY"]).optional().default("SELF"),
       familyMemberName: z.string().trim().min(1).max(100).optional(),
       familyMemberRelation: z.enum(["SPOUSE", "CHILD", "PARENT", "SIBLING", "OTHER"]).optional(),

@@ -1203,11 +1203,11 @@ const getDoctor = async (doctorId: string, requestedClinicId?: string) => {
     clinicLogo: publicClinic?.logo,
     clinicCountry: publicClinic?.user.country,
     clinicLocalDate: publicClinic ? getClinicCalendarDate(new Date(Date.now()), publicClinic.timezone).toISOString().slice(0, 10) : null,
-    clinicServiceFeePercentage: fixedFee?.modelBPercentage ?? publicClinic?.serviceFeePercentage ?? 0,
+    clinicServiceFeePercentage: publicClinic?.patientFeePercentageOverride ?? fixedFee?.modelBPercentage ?? publicClinic?.serviceFeePercentage ?? 0,
     clinicCollectionMode: publicClinic?.collectionMode ?? "MODE_A",
     fixedPatientServiceFee: fixedFee ? money(fixedFee.amount) : null,
     patientServiceFeeAmount: publicClinic?.collectionMode === "MODE_B"
-      ? percentageAmount(doctorUser.doctor.consultFee || 0, fixedFee?.modelBPercentage ?? publicClinic.serviceFeePercentage)
+      ? percentageAmount(doctorUser.doctor.consultFee || 0, publicClinic.patientFeePercentageOverride ?? fixedFee?.modelBPercentage ?? publicClinic.serviceFeePercentage)
       : fixedFee ? money(fixedFee.amount) : null,
     clinicPhoto: publicClinic?.galleries ?? [],
     views: publicClinic?.views,

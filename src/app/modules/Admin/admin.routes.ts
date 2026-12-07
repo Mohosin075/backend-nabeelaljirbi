@@ -16,14 +16,16 @@ router.patch("/clinic-payment-settings/:clinicId", auth(UserRole.ADMIN),
     if (!clinic) throw new ApiError(404, "Clinic not found");
     const { collectionMode, serviceFeePercentage } = req.body;
     if (!["MODE_A", "MODE_B"].includes(collectionMode)) throw new ApiError(400, "Select Model A or Model B");
-    const percentage = money(serviceFeePercentage);
-    if (percentage > 100) throw new ApiError(400, "Patient fee percentage must not exceed 100");
+    const percentage = serviceFeePercentage === undefined
+      ? clinic.patientFeePercentageOverride
+      : serviceFeePercentage === null ? null : money(serviceFeePercentage);
+    if (percentage !== null && percentage > 100) throw new ApiError(400, "Patient fee percentage must not exceed 100");
     const result = await prisma.$transaction(async tx => {
-      const updated = await tx.clinic.update({ where: { id: clinic.id }, data: { collectionMode, serviceFeePercentage: percentage } });
+      const updated = await tx.clinic.update({ where: { id: clinic.id }, data: { collectionMode, patientFeePercentageOverride: percentage } });
       await tx.adminAuditLog.create({ data: {
         adminId: req.user.id, adminTier: req.user.adminTier, action: "CLINIC_PAYMENT_SETTINGS_UPDATED",
         targetType: "CLINIC", targetId: clinic.id,
-        details: { before: { collectionMode: clinic.collectionMode, serviceFeePercentage: clinic.serviceFeePercentage }, after: { collectionMode, serviceFeePercentage: percentage } },
+        details: { before: { collectionMode: clinic.collectionMode, patientFeePercentageOverride: clinic.patientFeePercentageOverride }, after: { collectionMode, patientFeePercentageOverride: percentage } },
       } });
       return updated;
     });
