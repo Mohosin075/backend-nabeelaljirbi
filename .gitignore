@@ -3,3 +3,8 @@ dist
 .vercel
 /tmp/
 config.bat
+
+# Local environment files
+.env
+.env.*
+.envrc
