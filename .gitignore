@@ -5,6 +5,4 @@ dist
 config.bat
 
 # Local environment files
-.env
-.env.*
 .envrc

@@ -12,28 +12,47 @@ if (database.hostname !== '72.61.101.124' || database.port !== '5432' || databas
 
 const db = new PrismaClient();
 
-async function checkConflicts(tx) {
-  const conflicts = await tx.user.findMany({
+async function findExistingAccounts(tx) {
+  const matches = await tx.user.findMany({
     where: {
       OR: accounts.flatMap(account => [
         { email: { equals: account.email, mode: 'insensitive' } },
         { phoneNumber: account.phoneNumber },
       ]),
     },
-    select: { email: true, phoneNumber: true, role: true },
+    select: {
+      id: true, email: true, phoneNumber: true, role: true, adminTier: true,
+      status: true, banned: true, clinic: { select: { id: true } },
+    },
   });
-  if (conflicts.length) {
-    console.table(conflicts);
-    throw new Error('An email or phone is already in use. Import cancelled.');
+
+  const existing = new Map();
+  for (const account of accounts) {
+    const matching = matches.filter(user =>
+      user.email?.toLowerCase() === account.email || user.phoneNumber === account.phoneNumber
+    );
+    if (!matching.length) continue;
+    const [user] = matching;
+    if (matching.length !== 1 || user.email?.toLowerCase() !== account.email ||
+        user.phoneNumber !== account.phoneNumber || user.role !== account.role ||
+        (account.role === 'ADMIN' && user.adminTier !== account.tier) ||
+        user.banned || user.status !== 'ACTIVE') {
+      throw new Error('Conflicting or inactive account: ' + account.email);
+    }
+    existing.set(account.email, user);
   }
+  return existing;
 }
 
 async function run() {
   console.log('Database target: ' + database.host + database.pathname);
-  await checkConflicts(db);
   if (!apply) {
-    console.table(accounts);
-    console.log('Dry run successful. Use --apply to create the accounts.');
+    const existing = await findExistingAccounts(db);
+    console.table(accounts.map(account => ({
+      ...account,
+      action: existing.has(account.email) ? (account.role === 'PATIENT' ? 'Keep OTP login' : 'Reset password') : 'Create',
+    })));
+    console.log('Dry run successful. Use --apply to create accounts or reset passwords.');
     return;
   }
 
@@ -43,9 +62,20 @@ async function run() {
   }));
 
   await db.$transaction(async tx => {
-    await checkConflicts(tx);
+    const existing = await findExistingAccounts(tx);
     let clinicId;
     for (const account of credentials) {
+      const current = existing.get(account.email);
+      if (current) {
+        if (current.clinic) clinicId = current.clinic.id;
+        if (account.hash) {
+          await tx.user.update({
+            where: { id: current.id },
+            data: { password: account.hash, passwordResetToken: null, passwordResetExpires: null },
+          });
+        }
+        continue;
+      }
       const user = await tx.user.create({
         data: {
           email: account.email,
