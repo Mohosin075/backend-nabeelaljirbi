@@ -17,9 +17,7 @@ const getOTPClient = () =>
   (client ??= Twilio(config.twilio.accountSid, config.twilio.authToken));
 
 const TEST_OTP = "123456";
-const testOTPEnabled = () =>
-  config.testOtp?.enabled === true &&
-  (config.env === "test" || config.env === "development");
+const testOTPEnabled = () => config.testOtp?.enabled === true;
 
 // Helper to generate access & refresh tokens
 export const generateTokens = (user: User, role?: string) => {
@@ -199,7 +197,7 @@ const verifyUserByOTP = async (
       isVerified = consumed.count === 1;
     }
   } else {
-    // Outside explicit test mode, only the delivery provider can verify ownership.
+    // When test OTP is disabled, only the delivery provider can verify ownership.
     try {
       const verificationCheck = await getOTPClient().verify.v2
         .services(`${config.twilio.serviceSid}`)

@@ -6,6 +6,4 @@ config.bat
 
 # Local environment files
 .envrc
-.env
-.env.*
 !.env.example

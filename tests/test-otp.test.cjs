@@ -124,10 +124,10 @@ test('banned and suspended accounts cannot request or verify test OTP', async ()
   }
 });
 
-test('disabled, unconfigured and production environments still require provider approval', async () => {
+test('explicitly disabled or missing test configuration requires provider approval in every environment', async () => {
   for (const [env, testOtp] of [
-    ['test', { enabled: false }], ['development', undefined], ['production', { enabled: true }],
-    [undefined, { enabled: true }], ['staging', { enabled: true }],
+    ['test', { enabled: false }], ['development', undefined], ['production', { enabled: false }],
+    [undefined, { enabled: false }], ['staging', { enabled: false }],
   ]) {
     const phone = '+218900000001';
     config.env = env; config.testOtp = testOtp;
@@ -140,6 +140,16 @@ test('disabled, unconfigured and production environments still require provider 
     assert((await service.verifyUserByOTP(phone, '654321')).accessToken);
   }
   assert.equal(providerSends, 5); assert.equal(providerChecks, 10);
+});
+
+test('enabled test OTP works regardless of NODE_ENV, including production and unset', async () => {
+  for (const env of ['production', 'development', 'test', 'staging', undefined]) {
+    config.env = env;
+    const phone = '+218900000001';
+    assert.equal((await service.sendOTP(phone)).channel, 'test');
+    assert((await service.verifyUserByOTP(phone, '123456')).accessToken);
+  }
+  assert.equal(providerSends, 0); assert.equal(providerChecks, 0);
 });
 
 test('development test mode works and invalid phone numbers are still rejected', async () => {

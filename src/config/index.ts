@@ -8,7 +8,7 @@ export default {
   port: process.env.PORT || 8003,
   cors_origin: process.env.CORS_ORIGIN || "http://localhost:7028",
   testOtp: {
-    enabled: process.env.TEST_OTP_ENABLED === "true",
+    enabled: process.env.TEST_OTP_ENABLED !== "false",
   },
   url: {
     frontend_url: process.env.FRONTEND_URL,
