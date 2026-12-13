@@ -1,13 +1,8 @@
 # Test OTP login
 
-On the backend used for APK testing, set:
-
-```env
-NODE_ENV=test
-TEST_OTP_ENABLED=true
-```
-
-Rebuild and restart that backend after deploying the code. Keep the existing
+Test OTP is enabled by default for the client testing build. No new environment
+variable or NODE_ENV change is required, including when NODE_ENV is production.
+Rebuild and restart the backend after deploying the code. Keep the existing
 database, JWT and other application settings. No APK or API address change is needed.
 
 Use the app's normal login flow: enter any valid phone number with country code,
@@ -16,9 +11,9 @@ Twilio credentials. Each challenge expires after five minutes and is consumed
 once. Existing roles and profile completion are preserved; a new number still
 needs to complete profile setup. Banned or suspended accounts remain blocked.
 
-This mode requires both the explicit flag and `NODE_ENV=test` or
-`NODE_ENV=development`. It is disabled by default and never enabled with
-`NODE_ENV=production`. To restore real OTP delivery, remove the flag or set
-`TEST_OTP_ENABLED=false`, then restart the backend.
+This testing configuration allows anyone with the fixed code to sign into any
+active account after requesting a challenge. Before using real accounts, set
+`TEST_OTP_ENABLED=false` and restart the backend to restore real OTP delivery.
+An existing explicit `false` continues to disable test OTP.
 
 Run the authentication regression suite with `npm run test:otp`.
