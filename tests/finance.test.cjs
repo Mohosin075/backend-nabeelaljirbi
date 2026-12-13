@@ -101,12 +101,20 @@ test('completed payouts cannot be reopened or refunded by editing status', async
   await assert.rejects(f.operations.update('s1', { status: 'PENDING' }, admin), /Cannot change/);
   assert.equal(f.state().owner.wallet, 25);
 });
-test('payment requires prior approval, reference and receipt', async () => {
+test('payment requires prior approval and at least one form of proof', async () => {
   const f = fixture();
-  await assert.rejects(f.operations.update('s1', { status: 'COMPLETED' }, admin), /reference and receipt/);
+  await assert.rejects(f.operations.update('s1', { status: 'COMPLETED' }, admin), /reference or receipt/);
   f.setStatus('PENDING');
   await assert.rejects(f.operations.update('s1', paid, admin), /Cannot change/);
 });
+test('payment can be completed using a reference or a receipt by itself', async () => {
+  for (const proof of [{ reference: paid.reference }, { receiptUrl: paid.receiptUrl }]) {
+    const f = fixture();
+    await f.operations.update('s1', { status: 'COMPLETED', ...proof }, admin);
+    assert.equal(f.state().settlement.status, 'COMPLETED');
+  }
+});
+
 test('patients and unconfigured doctor payouts cannot use the legacy request path', async () => {
   const f = fixture();
   await assert.rejects(f.operations.create({ amount: 75 }, { id: 'p', role: 'PATIENT' }), /Settlement requests/);

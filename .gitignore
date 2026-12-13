@@ -1,6 +1,11 @@
 node_modules
 dist
 .vercel
-.env
-.env.production
 /tmp/
+config.bat
+
+# Local environment files
+.envrc
+.env
+.env.*
+!.env.example

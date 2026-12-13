@@ -54,4 +54,9 @@ CREATE TABLE IF NOT EXISTS "profile_change_requests" (
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS "profile_change_requests_userId_status_idx" ON "profile_change_requests"("userId", "status");
+-- Preserve country defaults until a clinic-specific override is saved.
+ALTER TABLE "clinics"
+  ADD COLUMN IF NOT EXISTS "patientFeePercentageOverride" DOUBLE PRECISION,
+  ADD COLUMN IF NOT EXISTS "clinicFeePercentageOverride" DOUBLE PRECISION;
+
 COMMIT;

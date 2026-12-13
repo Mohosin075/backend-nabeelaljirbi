@@ -9,7 +9,7 @@ import { broadcastBookingUpdate } from "../../../helpars/socket/socketHandler";
 import { Notification } from "../Notification/notification.service";
 import { NotificationTemplateService } from "../NotificationTemplate/notificationTemplate.service";
 import { checkCancellationAllowed, getAppointmentStartUTC, getClinicCalendarDate } from "../../../utils/timezoneHelper";
-import { calculateBookingFees, bookingCurrencyCode } from "../../../utils/money";
+import { calculateBookingFees, bookingCurrencyCode, money } from "../../../utils/money";
 import { assertArrivalWindow } from "../PhaseOne/phaseOne.policy";
 import { patientNoShowWhere, automaticUnresolvedWhere, bookingDisplayStatus } from "../../../utils/bookingDisplay";
 
@@ -286,9 +286,18 @@ const createBooking = async (userId: string, payload: CreateBookingPayload) => {
     consultFee: doctor.consultFee || 0,
     collectionMode: clinic.collectionMode || "MODE_A",
     fixedPatientFee: countryFee?.amount,
-    patientPercentage: countryFee?.modelBPercentage ?? clinic.serviceFeePercentage ?? 10,
-    clinicPercentage: clinic.trial ? 0 : countryFee?.clinicFeePercentage ?? clinic.user.serviceFree,
+    patientPercentage: clinic.patientFeePercentageOverride ?? countryFee?.modelBPercentage ?? clinic.serviceFeePercentage ?? 10,
+    clinicPercentage: clinic.trial ? 0 : clinic.clinicFeePercentageOverride ?? countryFee?.clinicFeePercentage ?? clinic.user.serviceFree,
   });
+
+  const quote = payload.quote;
+  if (quote && (
+    money(quote.consultFee) !== consultFee ||
+    money(quote.patientFee) !== serviceFeeAmount ||
+    quote.collectionMode !== collectionMode
+  )) {
+    throw new ApiError(httpStatus.CONFLICT, "Booking price changed. Review the updated price before confirming.");
+  }
 
   // 8. Patient wallet validation (Available balance = wallet - frozenWallet)
   const currentWallet = user.wallet || 0;

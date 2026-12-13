@@ -83,6 +83,7 @@ const getDoctorProfile = async (userId: string) => {
             },
           },
           joinRequests: {
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
             select: {
               id: true,
               clinicId: true,
@@ -733,12 +734,14 @@ const cancelJoinRequest = async (userId: string, requestId: string) => {
     throw new ApiError(httpStatus.NOT_FOUND, "Join request not found");
   }
 
-  const updated = await prisma.doctorClinicRequest.update({
-    where: { id: requestId },
+  const updated = await prisma.doctorClinicRequest.updateMany({
+    where: { id: requestId, doctorId: doctor.id, status: "PENDING" },
     data: { status: "CANCELLED" },
   });
-
-  return updated;
+  if (updated.count !== 1) {
+    throw new ApiError(httpStatus.CONFLICT, "Only pending join requests can be cancelled");
+  }
+  return prisma.doctorClinicRequest.findUniqueOrThrow({ where: { id: requestId } });
 };
 
 const getReconciliationReports = async (

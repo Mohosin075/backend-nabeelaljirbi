@@ -303,6 +303,8 @@ model Clinic {
   collectionMode        String  @default("MODE_A")
   advanceBookingDays    Int     @default(14)
   serviceFeePercentage  Float   @default(10.0)
+  patientFeePercentageOverride Float?
+  clinicFeePercentageOverride  Float?
   isVisible             Boolean @default(true)
   timezone              String  @default("Africa/Tripoli")
 
