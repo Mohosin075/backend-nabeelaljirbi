@@ -12,7 +12,14 @@ import { generateReferralCode } from "../../../helpars/referralles";
 import emailSender from "../../../helpars/emailSender/emailSender";
 import { otpEmail } from "../../../emails/otpEmail";
 
-const client = Twilio(config.twilio.accountSid, config.twilio.authToken);
+let client: ReturnType<typeof Twilio> | undefined;
+const getOTPClient = () =>
+  (client ??= Twilio(config.twilio.accountSid, config.twilio.authToken));
+
+const TEST_OTP = "123456";
+const testOTPEnabled = () =>
+  config.testOtp?.enabled === true &&
+  (config.env === "test" || config.env === "development");
 
 // Helper to generate access & refresh tokens
 export const generateTokens = (user: User, role?: string) => {
@@ -91,6 +98,19 @@ const sendOTP = async (phoneNumber: string, OTPSender?: string) => {
     throw new ApiError(httpStatus.BAD_REQUEST, "User is banned");
   }
 
+  if (testOTPEnabled()) {
+    const challenge = {
+      otp: TEST_OTP,
+      otpExpiresAt: new Date(Date.now() + 5 * 60 * 1000),
+    };
+    await prisma.user.upsert({
+      where: { phoneNumber },
+      update: challenge,
+      create: { phoneNumber, referralCode: generateReferralCode(), ...challenge },
+    });
+    return { message: "Test OTP ready", channel: "test", status: "pending" };
+  }
+
   const { primary, fallback } = await resolvePrimaryOTPChannel(OTPSender);
 
   let channelUsed: OTPChannel = primary;
@@ -99,7 +119,7 @@ const sendOTP = async (phoneNumber: string, OTPSender?: string) => {
 
   // 1. Try sending via primary channel (WhatsApp prioritized)
   try {
-    const verification = await client.verify.v2
+    const verification = await getOTPClient().verify.v2
       .services(`${config.twilio.serviceSid}`)
       .verifications.create({ to: phoneNumber, channel: primary });
 
@@ -113,7 +133,7 @@ const sendOTP = async (phoneNumber: string, OTPSender?: string) => {
     if (fallback) {
       console.log(`Attempting fallback OTP via ${fallback}...`);
       try {
-        const fallbackVerification = await client.verify.v2
+        const fallbackVerification = await getOTPClient().verify.v2
           .services(`${config.twilio.serviceSid}`)
           .verifications.create({ to: phoneNumber, channel: fallback });
 
@@ -163,10 +183,25 @@ const verifyUserByOTP = async (
 
   let isVerified = false;
 
-  // Only a code verified by the delivery provider can establish phone ownership.
-  if (!isVerified) {
+  if (testOTPEnabled()) {
+    // Require a fresh send-otp challenge and consume it once, even on concurrent requests.
+    if (otp === TEST_OTP) {
+      const consumed = await prisma.user.updateMany({
+        where: {
+          id: user.id,
+          status: "ACTIVE",
+          banned: false,
+          otp: TEST_OTP,
+          otpExpiresAt: { gt: new Date() },
+        },
+        data: { otp: null, otpExpiresAt: null },
+      });
+      isVerified = consumed.count === 1;
+    }
+  } else {
+    // Outside explicit test mode, only the delivery provider can verify ownership.
     try {
-      const verificationCheck = await client.verify.v2
+      const verificationCheck = await getOTPClient().verify.v2
         .services(`${config.twilio.serviceSid}`)
         .verificationChecks.create({
           to: phoneNumber,
@@ -329,7 +364,7 @@ const forgotPassword = async (payload: { emailOrPhone: string }) => {
     }
   } else {
     const { primary, fallback } = await resolvePrimaryOTPChannel();
-    const deliver = (channel: OTPChannel) => client.verify.v2.services(String(config.twilio.serviceSid))
+    const deliver = (channel: OTPChannel) => getOTPClient().verify.v2.services(String(config.twilio.serviceSid))
       .verifications.create({ to: user.phoneNumber, channel });
     try { await deliver(primary); }
     catch {
@@ -355,7 +390,7 @@ const resetPassword = async (payload: { emailOrPhone: string; token: string; new
   let verified = false;
   if (user.passwordResetToken.startsWith('phone:')) {
     try {
-      const check = await client.verify.v2.services(String(config.twilio.serviceSid))
+      const check = await getOTPClient().verify.v2.services(String(config.twilio.serviceSid))
         .verificationChecks.create({ to: user.phoneNumber, code: payload.token });
       verified = check.status === 'approved';
     } catch { /* Invalid or expired provider challenge. */ }

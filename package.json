@@ -13,6 +13,7 @@
     "migrate:prod": "npx prisma migrate deploy",
     "migrate:status": "npx prisma migrate status",
     "test:phase-one": "node tests/run-phase-one-integration.cjs",
+    "test:otp": "node -r ts-node/register/transpile-only --test tests/test-otp.test.cjs",
     "test:permissions": "node -r ts-node/register/transpile-only --test tests/role-permissions.test.cjs"
   },
   "keywords": [],
